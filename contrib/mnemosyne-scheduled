@@ -14,12 +14,27 @@ conf="${MNEMOSYNE_RUN_ENV:-$HOME/.config/mnemosyne/run.env}"
 export MNEMOSYNE_PASSWORD_FILE
 bin="${MNEMOSYNE_BIN:-mnemosyne}"
 failed=0
+if [ "${1:-backup}" = backup ]; then
+    : "${MNEMOSYNE_PATHS:?set MNEMOSYNE_PATHS in $conf}"
+    # A source on a disk that is not plugged in (or not mounted yet) must not stop the
+    # backup of everything else: leave it out, say so, and back up the rest.
+    present=""
+    for p in $MNEMOSYNE_PATHS; do
+        if [ -e "$p" ]; then present="$present $p"; else echo "skipped source $p: not found (disk not mounted?)" >&2; fi
+    done
+    [ -n "$present" ] || { echo "no source path exists" >&2; exit 1; }
+fi
 for repo in $MNEMOSYNE_REPOS; do
+    # A repository whose disk is not mounted is skipped, not failed: its status keeps the
+    # time of the last good backup, so Olympos still warns when that grows too old.
+    if [ ! -e "$repo" ] && [ ! -e "$(dirname "$repo")" ]; then
+        echo "skipped repository $repo: its disk is not mounted" >&2
+        continue
+    fi
     case "${1:-backup}" in
     backup)
-        : "${MNEMOSYNE_PATHS:?set MNEMOSYNE_PATHS in $conf}"
         # shellcheck disable=SC2086  # word splitting of the path list is intended
-        "$bin" --repo "$repo" backup $MNEMOSYNE_PATHS --exclude-caches \
+        "$bin" --repo "$repo" backup $present --exclude-caches \
             ${MNEMOSYNE_EXCLUDE_FILE:+--exclude-file "$MNEMOSYNE_EXCLUDE_FILE"} || failed=1
         ;;
     maintain)

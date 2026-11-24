@@ -186,8 +186,12 @@ systemctl --user enable --now mnemosyne-backup.timer mnemosyne-maintain.timer
 - `mnemosyne-backup.timer`: every hour (and 10 minutes after login), every repository.
 - `mnemosyne-maintain.timer`: daily `forget --keep-last 24 --keep-daily 7 --keep-weekly 8
   --keep-monthly 12 --prune`, then `check --read-data-subset 10`.
-- A repository that cannot be opened (disk unplugged) is recorded as a failed backup; the
-  others still run.
+- A repository whose disk is not mounted (its folder and the folder above it are missing)
+  is skipped with a message, not failed; its status keeps the last good backup, so a disk
+  that stays away shows up as an old backup in Olympos. A repository that is there but
+  cannot be opened is still a failed backup; the others still run.
+- A source path that does not exist (a disk not mounted yet) is left out with a message,
+  and everything else is backed up: one missing disk never stops the whole backup.
 
 The password file has to be readable by the timer, so whoever can read your home
 directory can read your backups. The repositories on the *other* disk stay safe from
