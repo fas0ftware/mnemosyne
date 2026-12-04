@@ -12,11 +12,11 @@ argon2 = "0.6.0"
 base64 = "0.23.1"
 blake3 = "1"
 chacha20poly1305 = "0.11.0"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4.6.7", features = ["derive", "env"] }
 fastcdc = "3"
 getrandom = "0.4.3"
 globset = "0.4"
+jiff = "0.2"
 libc = "0.2"
 rpassword = "7.5.5"
 serde = { version = "1", features = ["derive"] }

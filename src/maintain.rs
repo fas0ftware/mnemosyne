@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use chrono::{DateTime, Datelike, Local};
 use serde::Serialize;
 
 use crate::repo::{Lock, Repo};
@@ -128,21 +127,23 @@ pub fn plan(snaps: &[Snapshot], policy: Policy) -> (Vec<String>, Vec<String>) {
     let (mut keep, mut drop) = (vec![], vec![]);
     for (_, mut list) in groups {
         list.sort_by(|a, b| b.name.cmp(&a.name)); // newest first
-        type Bucket = fn(&DateTime<Local>) -> String;
+        type Bucket = fn(&jiff::Zoned) -> String;
         let rules: [(usize, Bucket); 4] = [
-            (policy.daily, |t| t.format("%Y-%m-%d").to_string()),
+            (policy.daily, |t| t.strftime("%Y-%m-%d").to_string()),
             (policy.weekly, |t| {
-                format!("{}-W{}", t.iso_week().year(), t.iso_week().week())
+                let w = t.date().iso_week_date();
+                format!("{}-W{}", w.year(), w.week())
             }),
-            (policy.monthly, |t| t.format("%Y-%m").to_string()),
-            (policy.yearly, |t| t.format("%Y").to_string()),
+            (policy.monthly, |t| t.strftime("%Y-%m").to_string()),
+            (policy.yearly, |t| t.strftime("%Y").to_string()),
         ];
+        let local = jiff::tz::TimeZone::system();
         let mut left: Vec<usize> = rules.iter().map(|r| r.0).collect();
         let mut last_bucket: Vec<Option<String>> = vec![None; rules.len()];
         for (i, s) in list.iter().enumerate() {
             let mut kept = i < policy.last;
-            if let Ok(t) = DateTime::parse_from_rfc3339(&s.time) {
-                let t = t.with_timezone(&Local);
+            if let Ok(t) = s.time.parse::<jiff::Timestamp>() {
+                let t = t.to_zoned(local.clone());
                 for (r, (_, bucket)) in rules.iter().enumerate() {
                     let b = bucket(&t);
                     if left[r] > 0 && last_bucket[r].as_deref() != Some(b.as_str()) {
@@ -311,6 +312,41 @@ mod tests {
         );
         assert!(keep.contains(&"20261101T090000Z-ffffffff".to_string()) && keep.len() == 2);
     }
+
+    #[test]
+    fn weekly_monthly_yearly_across_the_new_year() {
+        // one snapshot a day at noon UTC (the same calendar day from UTC-11 to UTC+11),
+        // 2024-12-20 .. 2026-01-10: ISO week years differ from calendar years at both ends
+        let (mut snaps, mut day) = (vec![], 0i64);
+        let start = 1_734_696_000i64; // 2024-12-20T12:00:00Z
+        while start + day * 86_400 <= 1_768_046_400 {
+            // 2026-01-10T12:00:00Z
+            let t = jiff::Timestamp::from_second(start + day * 86_400).unwrap();
+            let z = t.to_zoned(jiff::tz::TimeZone::UTC);
+            snaps.push(snap(
+                &format!("{}-00000000", z.strftime("%Y%m%dT%H%M%S000Z")),
+                &crate::rfc3339_millis(t),
+            ));
+            day += 1;
+        }
+        let (keep, drop) = plan(
+            &snaps,
+            Policy {
+                weekly: 3,
+                monthly: 3,
+                yearly: 3,
+                ..Default::default()
+            },
+        );
+        let days: Vec<&str> = keep.iter().map(|k| &k[..8]).collect();
+        assert_eq!(days, EXPECTED_BUCKETS, "kept: {days:?}");
+        assert_eq!(keep.len() + drop.len(), snaps.len());
+    }
+
+    // what chrono kept, before the move to jiff (2026-12-04): the same days must stay
+    const EXPECTED_BUCKETS: &[&str] = &[
+        "20241231", "20251130", "20251228", "20251231", "20260104", "20260110",
+    ];
 
     #[test]
     fn forget_prune_check() {

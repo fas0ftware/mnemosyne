@@ -239,7 +239,7 @@ pub fn backup(
         ));
     }
     let started = Instant::now();
-    let started_at = chrono::Utc::now();
+    let started_at = jiff::Timestamp::now();
     let _lock = Lock::acquire(repo, "backup")?;
     let mut roots = Vec::new();
     for p in paths {
@@ -285,7 +285,7 @@ pub fn backup(
     let snap = Snapshot {
         version: 1,
         name: Snapshot::new_name(&now)?,
-        time: now.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+        time: crate::rfc3339_millis(now),
         host,
         paths: root_names,
         excludes: opts.excludes.clone(),

@@ -140,11 +140,13 @@ pub struct Snapshot {
 
 impl Snapshot {
     /// "20261115T183000123Z-1a2b3c4d" (milliseconds): sortable by time, unique by the random tail.
-    pub fn new_name(time: &chrono::DateTime<chrono::Utc>) -> Result<String> {
+    pub fn new_name(time: &jiff::Timestamp) -> Result<String> {
         let tail: [u8; 4] = crate::crypto::random()?;
+        let utc = time.to_zoned(jiff::tz::TimeZone::UTC);
         Ok(format!(
-            "{}-{}",
-            time.format("%Y%m%dT%H%M%S%3fZ"),
+            "{}{:03}Z-{}",
+            utc.strftime("%Y%m%dT%H%M%S"),
+            time.subsec_millisecond(),
             tail.iter().map(|b| format!("{b:02x}")).collect::<String>()
         ))
     }
@@ -204,11 +206,14 @@ mod tests {
 
     #[test]
     fn names_sort_by_time() {
-        use chrono::TimeZone;
-        let a = Snapshot::new_name(&chrono::Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).unwrap())
-            .unwrap();
-        let b = Snapshot::new_name(&chrono::Utc.with_ymd_and_hms(2026, 11, 2, 3, 4, 5).unwrap())
-            .unwrap();
+        let at = |s: &str| s.parse::<jiff::Timestamp>().unwrap();
+        let a = Snapshot::new_name(&at("2026-01-02T03:04:05Z")).unwrap();
+        let b = Snapshot::new_name(&at("2026-11-02T03:04:05Z")).unwrap();
         assert!(a.starts_with("20260102T030405000Z-") && a < b && a.len() == 28);
+        let c = Snapshot::new_name(&at("2026-11-02T03:04:05.0789+03:00")).unwrap();
+        assert!(
+            c.starts_with("20261102T000405078Z-"),
+            "{c}: UTC, milliseconds cut, not rounded"
+        );
     }
 }
