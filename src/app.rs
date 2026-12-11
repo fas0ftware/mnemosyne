@@ -30,6 +30,8 @@ use crate::{diff, human_bytes};
 const INDEX_HTML: &str = include_str!("../assets/index.html");
 const APP_JS: &str = include_str!("../assets/app.js");
 const APP_CSS: &str = include_str!("../assets/app.css");
+/// Applies the saved or system light/dark theme before first paint.
+const THEME_JS: &str = include_str!("../assets/theme.js");
 pub const ICON_SVG: &str = include_str!("../assets/icon.svg");
 
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; \
@@ -531,6 +533,13 @@ fn handle(req: &mut Request, st: &mut State) -> Resp {
                 "text/javascript; charset=utf-8",
                 200,
                 APP_JS.as_bytes().to_vec(),
+            )
+        }
+        (Method::Get, "/theme.js") => {
+            return respond(
+                "text/javascript; charset=utf-8",
+                200,
+                THEME_JS.as_bytes().to_vec(),
             )
         }
         (Method::Get, "/app.css") => {
