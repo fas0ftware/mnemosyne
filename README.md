@@ -1,7 +1,7 @@
 # Mnemosyne
 
 [![CI](https://github.com/fas0ftware/mnemosyne/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/mnemosyne/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.4.1-blue)
+![Version](https://img.shields.io/badge/version-0.5.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 Encrypted, deduplicating backups that **test their own restores**. One Rust binary,
@@ -88,6 +88,7 @@ mnemosyne backup ~/projects ~/Documents --exclude-file excludes.txt --exclude-ca
 mnemosyne snapshots                  # list
 mnemosyne ls latest ~/projects/app   # files of a snapshot (name, unique part, or latest)
 mnemosyne diff 20261115T1629 latest  # what changed: + added, - removed, M modified, T replaced
+mnemosyne find 'plan*.md'            # which snapshots hold a file, and its different versions
 mnemosyne restore latest --target /tmp/r --include ~/projects/app/README.md
 mnemosyne check --read-data          # decrypt and verify everything
 mnemosyne forget --keep-daily 7 --keep-weekly 8 --keep-monthly 12 --prune --dry-run
@@ -100,6 +101,20 @@ Exclude patterns without a `/` match a name anywhere (`node_modules`, `*.pyc`); 
 they match the whole path (`/home/*/Downloads`). `--exclude-caches` skips the contents of
 directories marked with a standard `CACHEDIR.TAG`. The repository itself is never backed
 up into itself.
+
+`find` answers "I deleted or broke this file, which backup still has the good one?".
+A pattern without a `/` matches the file name, with one the whole path (`*` stays inside
+one folder, `**` crosses them); case is ignored. Entries with the same chunk ids are one
+version, so a file that was only touched is not listed twice:
+
+```text
+$ mnemosyne find 'plan*'
+/home/z/notes/Plan.md  (2 versions)
+   1       1.2 KiB  modified 2026-11-15 18:30  20261115T162958003Z-04d9949e .. 20261120T090012441Z-9c1e22b0 (6 snapshots)
+   2       1.4 KiB  modified 2026-11-21 10:02  20261121T100005871Z-3a7f0c19 .. 20261211T080001204Z-e5b81d72 (22 snapshots)
+
+restore one: mnemosyne restore 20261211T080001204Z-e5b81d72 -t DIR -i /home/z/notes/Plan.md
+```
 
 Restore writes into the target directory under the original absolute paths and never
 replaces existing files unless `--overwrite` is given. Permissions and modification times
