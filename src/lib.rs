@@ -14,6 +14,7 @@ pub mod backup;
 pub mod crypto;
 pub mod desktop;
 pub mod diff;
+pub mod find;
 pub mod maintain;
 pub mod repo;
 pub mod restore;

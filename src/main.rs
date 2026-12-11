@@ -70,6 +70,13 @@ enum Command {
         /// Only paths under this one
         path: Option<PathBuf>,
     },
+    /// Which snapshots hold a file, and its different versions (nothing but the lists is decrypted)
+    Find {
+        /// Glob, case ignored: a name (notes*.md) or, with a slash, a whole path (/home/*/x)
+        pattern: String,
+        #[arg(long)]
+        json: bool,
+    },
     /// What changed between two snapshots (by chunk ids; nothing is decrypted but the lists)
     Diff {
         /// Older snapshot (name, unique part of it)
@@ -427,6 +434,59 @@ fn run(cli: Cli) -> Result<()> {
                     p.display()
                 );
             }
+        }
+        Command::Find { pattern, json } => {
+            let pattern = mnemosyne::find::Pattern::new(pattern)?;
+            let repo = open(&cli)?;
+            let snaps = repo
+                .snapshot_names()?
+                .iter()
+                .map(|n| repo.load_snapshot(n))
+                .collect::<Result<Vec<_>>>()?;
+            let hits = mnemosyne::find::find(&snaps, &pattern)?;
+            if *json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&hits).map_err(|e| Error::Usage(e.to_string()))?
+                );
+                return Ok(());
+            }
+            if hits.is_empty() {
+                println!("no file matches in {} snapshots", snaps.len());
+                return Ok(());
+            }
+            let local = jiff::tz::TimeZone::system();
+            for h in &hits {
+                let n = h.versions.len();
+                println!("{}  ({n} version{})", h.path, if n == 1 { "" } else { "s" });
+                for (i, v) in h.versions.iter().enumerate() {
+                    let when = jiff::Timestamp::from_second(v.mtime)
+                        .map(|t| {
+                            t.to_zoned(local.clone())
+                                .strftime("%Y-%m-%d %H:%M")
+                                .to_string()
+                        })
+                        .unwrap_or_else(|_| "?".into());
+                    let first = &v.snapshots[0];
+                    let last = &v.snapshots[v.snapshots.len() - 1];
+                    let held = match v.snapshots.len() {
+                        1 => first.clone(),
+                        k => format!("{first} .. {last} ({k} snapshots)"),
+                    };
+                    println!(
+                        "  {:>2}  {:>10}  modified {when}  {held}",
+                        i + 1,
+                        human_bytes(v.size)
+                    );
+                }
+            }
+            let h = &hits[hits.len() - 1];
+            let v = &h.versions[h.versions.len() - 1];
+            println!(
+                "\nrestore one: mnemosyne restore {} -t DIR -i {}",
+                v.snapshots[v.snapshots.len() - 1],
+                h.path
+            );
         }
         Command::Diff {
             old,

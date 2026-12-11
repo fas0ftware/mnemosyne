@@ -235,3 +235,37 @@ fn usage_errors() {
     );
     assert!(env.ok(&["status"]).contains("never") || env.ok(&["status"]).contains("no backups"));
 }
+
+#[test]
+fn find_versions() {
+    let env = Env::new();
+    let src = env.p("src");
+    fs::create_dir_all(src.join("notes")).unwrap();
+    fs::write(src.join("notes/Plan.md"), "first").unwrap();
+    fs::write(src.join("todo.txt"), "x").unwrap();
+    env.ok(&["init"]);
+    env.ok(&["backup", src.to_str().unwrap()]);
+    env.ok(&["backup", src.to_str().unwrap()]);
+    fs::write(src.join("notes/Plan.md"), "second, longer").unwrap();
+    env.ok(&["backup", src.to_str().unwrap()]);
+
+    let out = env.ok(&["find", "plan*"]);
+    assert!(out.contains("Plan.md  (2 versions)"), "{out}");
+    assert!(out.contains("(2 snapshots)"), "{out}");
+    assert!(!out.contains("todo.txt"), "{out}");
+    assert!(out.contains("restore one: mnemosyne restore"), "{out}");
+
+    let json: serde_json::Value =
+        serde_json::from_str(&env.ok(&["find", "**/notes/*", "--json"])).unwrap();
+    let hits = json.as_array().unwrap();
+    assert_eq!(hits.len(), 1);
+    let v = hits[0]["versions"].as_array().unwrap();
+    assert_eq!(v.len(), 2);
+    assert_eq!(v[0]["size"], 5);
+    assert_eq!(v[1]["snapshots"].as_array().unwrap().len(), 1);
+
+    assert!(env
+        .ok(&["find", "nothing-*"])
+        .contains("no file matches in 3 snapshots"));
+    assert_eq!(env.run(&["find", "["]).status.code(), Some(2));
+}
