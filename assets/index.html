@@ -1,9 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Mnemosyne</title>
+  <!-- Apply the saved or system theme before first paint (no flash) -->
+  <script src="/theme.js"></script>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css">
   <script src="/app.js" defer></script>
@@ -19,6 +22,7 @@
     <div class="actions">
       <span id="repo-name" class="muted mono"></span>
       <button id="lock" class="btn btn--small" type="button" hidden>Lock</button>
+      <button class="theme-toggle" type="button" aria-label="Switch to dark mode"><span class="theme-toggle__label">Dark</span></button>
     </div>
   </header>
 
